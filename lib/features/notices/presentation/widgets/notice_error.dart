@@ -17,63 +17,50 @@ class NoticeError extends StatelessWidget {
     final theme = Theme.of(context);
     final noticeColors = context.noticeColors;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xl,
-                  vertical: AppSpacing.xxl,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: AppSpacing.emptyIconBadgeSize,
-                      height: AppSpacing.emptyIconBadgeSize,
-                      decoration: BoxDecoration(
-                        color: noticeColors.errorSurface.withOpacity(0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.warning_amber_rounded,
-                        size: 38,
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      LocaleKeys.errorTitle.tr(),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      LocaleKeys.errorSubtitle.tr(),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    CustomButton(
-                      label: LocaleKeys.retry.tr(),
-                      onPressed: onRetry,
-                    ),
-                  ],
-                ),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: AppSpacing.xxl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: AppSpacing.emptyIconBadgeSize,
+              height: AppSpacing.emptyIconBadgeSize,
+              decoration: BoxDecoration(
+                color: noticeColors.errorSurface.withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.warning_amber_rounded,
+                size: 38,
+                color: theme.colorScheme.error,
               ),
             ),
-          ),
-        );
-      },
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              LocaleKeys.errorTitle.tr(),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              LocaleKeys.errorSubtitle.tr(),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            CustomButton(label: LocaleKeys.retry.tr(), onPressed: onRetry),
+          ],
+        ),
+      ),
     );
   }
 }

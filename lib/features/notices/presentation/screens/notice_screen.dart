@@ -54,104 +54,116 @@ class _NoticeScreenState extends ConsumerState<NoticeScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _HeaderBar(
-              unreadCount: unreadCount,
-              canMarkAllRead: canMarkAllRead,
-              themeMode: themeMode,
-              onMarkAllRead: () =>
-                  ref.read(noticeControllerProvider.notifier).markAllAsRead(),
-              onToggleLanguage: () => _toggleLanguage(context),
-              onThemeChanged: (mode) => ref
-                  .read(themeModeControllerProvider.notifier)
-                  .setThemeMode(mode),
-              onOpenDebug: () => NoticeDebugPanel.show(context),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.xxs,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              child: NoticeFilterChips(
-                activeFilter: activeFilter,
-                onSelected: (filter) {
-                  ref.read(activeNoticeFilterProvider.notifier).select(filter);
-                  ref
+        child: RefreshIndicator(
+          notificationPredicate: (notification) =>
+              hasData && defaultScrollNotificationPredicate(notification),
+          onRefresh: () =>
+              ref.read(noticeControllerProvider.notifier).refreshNotices(),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: _HeaderBar(
+                  unreadCount: unreadCount,
+                  canMarkAllRead: canMarkAllRead,
+                  themeMode: themeMode,
+                  onMarkAllRead: () => ref
                       .read(noticeControllerProvider.notifier)
-                      .clearRetainedUnreadItems();
-                },
-              ),
-            ),
-            if (asyncNoticeState.value?.isRefreshing ?? false)
-              LinearProgressIndicator(
-                minHeight: 2,
-                color: theme.colorScheme.primary,
-              ),
-            Expanded(
-              child: asyncNoticeState.when(
-                loading: () => const NoticeLoading(),
-                error: (error, _) => NoticeError(
-                  onRetry: () =>
-                      ref.read(noticeControllerProvider.notifier).retryLoad(),
+                      .markAllAsRead(),
+                  onToggleLanguage: () => _toggleLanguage(context),
+                  onThemeChanged: (mode) => ref
+                      .read(themeModeControllerProvider.notifier)
+                      .setThemeMode(mode),
+                  onOpenDebug: () => NoticeDebugPanel.show(context),
                 ),
-                data: (state) {
-                  return RefreshIndicator(
-                    onRefresh: () => ref
-                        .read(noticeControllerProvider.notifier)
-                        .refreshNotices(),
-                    child: filteredNotices.isEmpty
-                        ? NoticeEmpty(
-                            isUnreadFilter:
-                                activeFilter == NoticeFilter.unread &&
-                                state.notices.isNotEmpty,
-                          )
-                        : ListView.separated(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.md,
-                              AppSpacing.xs,
-                              AppSpacing.md,
-                              AppSpacing.xl,
-                            ),
-                            itemCount: filteredNotices.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: AppSpacing.sm),
-                            itemBuilder: (context, index) {
-                              final notice = filteredNotices[index];
-                              final isExpanded = state.expandedIds.contains(
-                                notice.id,
-                              );
-                              return NoticeCard(
-                                notice: notice,
-                                isExpanded: isExpanded,
-                                onTap: () => ref
-                                    .read(noticeControllerProvider.notifier)
-                                    .toggleExpandNotice(notice.id),
-                                onSwipeToggleRead: () => ref
-                                    .read(noticeControllerProvider.notifier)
-                                    .toggleReadFromSwipe(notice.id),
-                                onAttachmentTap: (item) {
-                                  SnackbarHelper.showInfo(
-                                    context,
-                                    LocaleKeys.attachmentPreviewMessage.tr(
-                                      namedArgs: {
-                                        'url': item.attachmentUrl ?? '',
-                                      },
-                                    ),
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                  );
-                },
               ),
-            ),
-          ],
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.xxs,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: NoticeFilterChips(
+                    activeFilter: activeFilter,
+                    onSelected: (filter) {
+                      if (filter == activeFilter) return;
+                      ref
+                          .read(activeNoticeFilterProvider.notifier)
+                          .select(filter);
+                      ref
+                          .read(noticeControllerProvider.notifier)
+                          .clearRetainedUnreadItems();
+                    },
+                  ),
+                ),
+              ),
+              if (asyncNoticeState.value?.isRefreshing ?? false)
+                SliverToBoxAdapter(
+                  child: LinearProgressIndicator(
+                    minHeight: 2,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              asyncNoticeState.when(
+                loading: () => const SliverToBoxAdapter(child: NoticeLoading()),
+                error: (error, _) => SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: NoticeError(
+                    onRetry: () =>
+                        ref.read(noticeControllerProvider.notifier).retryLoad(),
+                  ),
+                ),
+                data: (state) => filteredNotices.isEmpty
+                    ? SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: NoticeEmpty(
+                          isUnreadFilter:
+                              activeFilter == NoticeFilter.unread &&
+                              state.notices.isNotEmpty,
+                        ),
+                      )
+                    : SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.xs,
+                          AppSpacing.md,
+                          AppSpacing.xl,
+                        ),
+                        sliver: SliverList.separated(
+                          itemCount: filteredNotices.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: AppSpacing.sm),
+                          itemBuilder: (context, index) {
+                            final notice = filteredNotices[index];
+                            return NoticeCard(
+                              key: ValueKey(notice.id),
+                              notice: notice,
+                              isExpanded: state.expandedIds.contains(notice.id),
+                              onTap: () => ref
+                                  .read(noticeControllerProvider.notifier)
+                                  .toggleExpandNotice(notice.id),
+                              onSwipeToggleRead: () => ref
+                                  .read(noticeControllerProvider.notifier)
+                                  .toggleReadFromSwipe(notice.id),
+                              onAttachmentTap: (item) {
+                                SnackbarHelper.showInfo(
+                                  context,
+                                  LocaleKeys.attachmentPreviewMessage.tr(
+                                    namedArgs: {
+                                      'url': item.attachmentUrl ?? '',
+                                    },
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/di/dependency_injection.dart';
@@ -17,8 +16,8 @@ class NoticeController extends _$NoticeController {
   bool _isDisposed = false;
   int _fetchEpoch = 0;
   int _eventSeq = 0;
-  final Map<String, int> _noticeVersions = <String, int>{};
-  Future<void> _mutationQueue = Future<void>.value();
+  final Map<String, bool> _bulkRollbackReadStates = <String, bool>{};
+  Future<void> _operationQueue = Future<void>.value();
 
   @override
   Future<NoticeState> build() async {
@@ -27,16 +26,8 @@ class NoticeController extends _$NoticeController {
       _isDisposed = true;
     });
 
-    final epoch = ++_fetchEpoch;
+    _fetchEpoch++;
     final notices = await ref.read(noticeRepositoryProvider).fetchNotices();
-    if (_isDisposed || epoch != _fetchEpoch) {
-      return NoticeState(notices: notices);
-    }
-
-    _noticeVersions.clear();
-    for (final notice in notices) {
-      _noticeVersions[notice.id] = 0;
-    }
     return NoticeState(notices: notices);
   }
 
@@ -47,10 +38,6 @@ class NoticeController extends _$NoticeController {
     try {
       final notices = await ref.read(noticeRepositoryProvider).fetchNotices();
       if (_isDisposed || epoch != _fetchEpoch) return;
-      _noticeVersions.clear();
-      for (final notice in notices) {
-        _noticeVersions[notice.id] = 0;
-      }
       state = AsyncData(NoticeState(notices: notices));
     } catch (error, stackTrace) {
       if (_isDisposed || epoch != _fetchEpoch) return;
@@ -68,36 +55,51 @@ class NoticeController extends _$NoticeController {
     }
     if (current.isRefreshing) return;
 
-    state = AsyncData(current.copyWith(isRefreshing: true));
+    // Refresh shares the request queue with writes. Actions accepted after
+    // refresh starts can still update the UI optimistically.
+    final operation = _enqueueOperation(() async {
+      final epoch = _fetchEpoch;
+      try {
+        final fetched = await ref.read(noticeRepositoryProvider).fetchNotices();
+        if (_isDisposed || epoch != _fetchEpoch) return;
 
-    // Wait for any in-flight mutations so GET reflects committed mock state.
-    await _mutationQueue.catchError((_) {});
-    if (_isDisposed) return;
+        final latest = state.value;
+        if (latest == null) return;
+        final fetchedIds = fetched.map((notice) => notice.id).toSet();
+        final pendingReads = {
+          for (final notice in latest.notices)
+            if (latest.inFlightNoticeIds.contains(notice.id))
+              notice.id: notice.isRead,
+        };
+        final notices = fetched
+            .map((notice) {
+              if (latest.isBulkMarkingRead) {
+                // A bulk save also affects items that appeared in this refresh.
+                if (!latest.inFlightNoticeIds.contains(notice.id)) {
+                  _bulkRollbackReadStates[notice.id] = notice.isRead;
+                }
+                return notice.copyWith(isRead: true);
+              }
+              final pending = pendingReads[notice.id];
+              return pending == null
+                  ? notice
+                  : notice.copyWith(isRead: pending);
+            })
+            .toList(growable: false);
 
-    final epoch = ++_fetchEpoch;
-    try {
-      final fetched = await ref.read(noticeRepositoryProvider).fetchNotices();
-      if (_isDisposed || epoch != _fetchEpoch) return;
-
-      final latest = state.value;
-      _noticeVersions.clear();
-      for (final notice in fetched) {
-        _noticeVersions[notice.id] = 0;
-      }
-      state = AsyncData(
-        NoticeState(
-          notices: fetched,
-          expandedIds: latest?.expandedIds ?? const <String>{},
-          retainedUnreadIds: const <String>{},
-          inFlightNoticeIds: const <String>{},
-          isBulkMarkingRead: false,
-          isRefreshing: false,
-        ),
-      );
-    } catch (_) {
-      if (_isDisposed) return;
-      final latest = state.value;
-      if (latest != null) {
+        final expanded = latest.expandedIds.intersection(fetchedIds);
+        state = AsyncData(
+          latest.copyWith(
+            notices: notices,
+            expandedIds: expanded,
+            retainedUnreadIds: latest.retainedUnreadIds.intersection(expanded),
+            isRefreshing: false,
+          ),
+        );
+      } catch (_) {
+        if (_isDisposed || epoch != _fetchEpoch) return;
+        final latest = state.value;
+        if (latest == null) return;
         state = AsyncData(
           latest.copyWith(
             isRefreshing: false,
@@ -105,7 +107,9 @@ class NoticeController extends _$NoticeController {
           ),
         );
       }
-    }
+    });
+    state = AsyncData(current.copyWith(isRefreshing: true));
+    await operation;
   }
 
   /// Toggles in-place expansion of a notice card.
@@ -208,8 +212,6 @@ class NoticeController extends _$NoticeController {
     if (previousReadState == targetReadState) return;
 
     final epochAtStart = _fetchEpoch;
-    final versionAtStart = (_noticeVersions[id] ?? 0) + 1;
-    _noticeVersions[id] = versionAtStart;
 
     final updatedNotices = List<NoticeEntity>.from(current.notices);
     updatedNotices[index] = updatedNotices[index].copyWith(
@@ -217,14 +219,7 @@ class NoticeController extends _$NoticeController {
     );
     final nextInFlight = Set<String>.from(current.inFlightNoticeIds)..add(id);
 
-    state = AsyncData(
-      current.copyWith(
-        notices: updatedNotices,
-        inFlightNoticeIds: nextInFlight,
-      ),
-    );
-
-    await _enqueueMutation(() async {
+    final operation = _enqueueOperation(() async {
       try {
         final repo = ref.read(noticeRepositoryProvider);
         if (targetReadState) {
@@ -258,7 +253,11 @@ class NoticeController extends _$NoticeController {
         if (latest == null) return;
 
         final rolledBackNotices = List<NoticeEntity>.from(latest.notices);
-        if (_noticeVersions[id] == versionAtStart) {
+        if (latest.isBulkMarkingRead) {
+          // Keep the newer optimistic bulk state visible. If bulk also fails,
+          // restore the committed value from before this failed single save.
+          _bulkRollbackReadStates[id] = previousReadState;
+        } else {
           final latestIndex = rolledBackNotices.indexWhere((n) => n.id == id);
           if (latestIndex != -1) {
             rolledBackNotices[latestIndex] = rolledBackNotices[latestIndex]
@@ -266,13 +265,9 @@ class NoticeController extends _$NoticeController {
           }
         }
 
-        final nextRetained = Set<String>.from(latest.retainedUnreadIds)
-          ..remove(id);
-
         state = AsyncData(
           latest.copyWith(
             notices: rolledBackNotices,
-            retainedUnreadIds: nextRetained,
             inFlightNoticeIds: Set<String>.from(latest.inFlightNoticeIds)
               ..remove(id),
             pendingEvent: NoticeUiEvent.saveSingleFailed(
@@ -284,6 +279,13 @@ class NoticeController extends _$NoticeController {
         );
       }
     });
+    state = AsyncData(
+      current.copyWith(
+        notices: updatedNotices,
+        inFlightNoticeIds: nextInFlight,
+      ),
+    );
+    await operation;
   }
 
   /// Marks all unread notices across the complete canonical collection as read
@@ -292,32 +294,25 @@ class NoticeController extends _$NoticeController {
     final current = state.value;
     if (current == null || current.isBulkMarkingRead) return;
 
-    final affectedVersions = <String, int>{};
-    final updatedNotices = <NoticeEntity>[];
-    for (final notice in current.notices) {
-      if (!notice.isRead) {
-        final nextVersion = (_noticeVersions[notice.id] ?? 0) + 1;
-        _noticeVersions[notice.id] = nextVersion;
-        affectedVersions[notice.id] = nextVersion;
-        updatedNotices.add(notice.copyWith(isRead: true));
-      } else {
-        updatedNotices.add(notice);
-      }
-    }
+    if (current.notices.every((notice) => notice.isRead)) return;
 
-    if (affectedVersions.isEmpty) return;
+    _bulkRollbackReadStates
+      ..clear()
+      ..addEntries(
+        current.notices.map((notice) => MapEntry(notice.id, notice.isRead)),
+      );
+    final updatedNotices = current.notices
+        .map((notice) => notice.copyWith(isRead: true))
+        .toList(growable: false);
 
     final epochAtStart = _fetchEpoch;
-    state = AsyncData(
-      current.copyWith(notices: updatedNotices, isBulkMarkingRead: true),
-    );
-
-    await _enqueueMutation(() async {
+    final operation = _enqueueOperation(() async {
       try {
         await ref.read(noticeRepositoryProvider).markAllAsRead();
         if (_isDisposed || epochAtStart != _fetchEpoch) return;
         final latest = state.value;
         if (latest == null) return;
+        _bulkRollbackReadStates.clear();
         state = AsyncData(latest.copyWith(isBulkMarkingRead: false));
       } catch (_) {
         if (_isDisposed || epochAtStart != _fetchEpoch) return;
@@ -326,14 +321,13 @@ class NoticeController extends _$NoticeController {
 
         final rolledBackNotices = latest.notices
             .map((notice) {
-              final expectedVersion = affectedVersions[notice.id];
-              if (expectedVersion != null &&
-                  _noticeVersions[notice.id] == expectedVersion) {
-                return notice.copyWith(isRead: false);
-              }
-              return notice;
+              final previous = _bulkRollbackReadStates[notice.id];
+              return previous == null
+                  ? notice
+                  : notice.copyWith(isRead: previous);
             })
             .toList(growable: false);
+        _bulkRollbackReadStates.clear();
 
         state = AsyncData(
           latest.copyWith(
@@ -344,24 +338,24 @@ class NoticeController extends _$NoticeController {
         );
       }
     });
+    state = AsyncData(
+      current.copyWith(notices: updatedNotices, isBulkMarkingRead: true),
+    );
+    await operation;
   }
 
   /// Debug-only reset that clears persisted read flags, restores seed data,
   /// and reloads the notice list.
-  Future<void> resetAllData() async {
-    await _mutationQueue.catchError((_) {});
-    await ref.read(noticeRepositoryProvider).resetNotices();
-    if (_isDisposed) return;
-
+  Future<void> resetAllData() => _enqueueOperation(() async {
     final epoch = ++_fetchEpoch;
+    _bulkRollbackReadStates.clear();
     state = const AsyncLoading();
     try {
-      final notices = await ref.read(noticeRepositoryProvider).fetchNotices();
+      final repository = ref.read(noticeRepositoryProvider);
+      await repository.resetNotices();
       if (_isDisposed || epoch != _fetchEpoch) return;
-      _noticeVersions.clear();
-      for (final notice in notices) {
-        _noticeVersions[notice.id] = 0;
-      }
+      final notices = await repository.fetchNotices();
+      if (_isDisposed || epoch != _fetchEpoch) return;
       state = AsyncData(
         NoticeState(
           notices: notices,
@@ -372,20 +366,16 @@ class NoticeController extends _$NoticeController {
       if (_isDisposed || epoch != _fetchEpoch) return;
       state = AsyncError(error, stackTrace);
     }
-  }
+  });
 
-  Future<void> _enqueueMutation(Future<void> Function() task) {
-    final completer = Completer<void>();
-    _mutationQueue = _mutationQueue.then((_) async {
-      try {
-        await task();
-      } finally {
-        if (!completer.isCompleted) {
-          completer.complete();
-        }
-      }
+  Future<void> _enqueueOperation(Future<void> Function() task) {
+    final epoch = _fetchEpoch;
+    final operation = _operationQueue.then((_) async {
+      if (_isDisposed || epoch != _fetchEpoch) return;
+      await task();
     });
-    return completer.future;
+    _operationQueue = operation.catchError((_) {});
+    return operation;
   }
 }
 

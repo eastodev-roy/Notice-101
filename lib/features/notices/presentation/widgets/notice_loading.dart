@@ -14,12 +14,9 @@ class NoticeLoading extends StatelessWidget {
     return Semantics(
       label: LocaleKeys.a11yLoadingNotices.tr(),
       liveRegion: true,
-      child: SingleChildScrollView(
-        physics: const NeverScrollableScrollPhysics(),
-        child: ShimmerWidgets.buildNoticeListSkeleton(
-          context,
-          itemCount: itemCount,
-        ),
+      child: ShimmerWidgets.buildNoticeListSkeleton(
+        context,
+        itemCount: itemCount,
       ),
     );
   }

@@ -39,7 +39,7 @@ final class NoticeControllerProvider
   NoticeController create() => NoticeController();
 }
 
-String _$noticeControllerHash() => r'ee2d1180a3dd4fa48fe30b09f3edbe6d86563c5b';
+String _$noticeControllerHash() => r'e634ae73ec3aa6d777fada7c1f8dc8bb4fe3d917';
 
 /// Manages the canonical notice collection, optimistic updates, rollback,
 /// retry, pull-to-refresh, and deterministic concurrency protection.
