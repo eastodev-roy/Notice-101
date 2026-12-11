@@ -123,6 +123,8 @@ void main() {
         // Still loading at 2 seconds
         await tester.pump(const Duration(seconds: 2));
         expect(find.byType(NoticeLoading), findsOneWidget);
+        expect(find.byType(ChoiceChip), findsNothing);
+        expect(find.text('Mark all read'), findsNothing);
 
         // Completes after 5 seconds total
         await tester.pump(const Duration(seconds: 4));
@@ -196,6 +198,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("You're all caught up!"), findsOneWidget);
+      expect(find.text('All'), findsOneWidget);
+      expect(find.text('Unread'), findsOneWidget);
     });
 
     testWidgets('shows empty state when simulated empty response is enabled', (
@@ -208,6 +212,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No notices yet'), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.text('Mark all read'), findsNothing);
       expect(
         find.text('New notices from your school show up here'),
         findsOneWidget,
@@ -223,6 +229,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text("Couldn't load notices"), findsOneWidget);
+        expect(find.byType(ChoiceChip), findsNothing);
+        expect(find.text('Mark all read'), findsNothing);
         expect(
           find.text('Check your connection and try again.'),
           findsOneWidget,

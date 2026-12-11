@@ -47,6 +47,8 @@ class _NoticeScreenState extends ConsumerState<NoticeScreen> {
     });
 
     final hasData = asyncNoticeState.hasValue;
+    final showBoardControls =
+        asyncNoticeState.value?.notices.isNotEmpty ?? false;
     final canMarkAllRead =
         hasData &&
         unreadCount > 0 &&
@@ -65,6 +67,7 @@ class _NoticeScreenState extends ConsumerState<NoticeScreen> {
               SliverToBoxAdapter(
                 child: _HeaderBar(
                   unreadCount: unreadCount,
+                  showBoardControls: showBoardControls,
                   canMarkAllRead: canMarkAllRead,
                   themeMode: themeMode,
                   onMarkAllRead: () => ref
@@ -77,28 +80,29 @@ class _NoticeScreenState extends ConsumerState<NoticeScreen> {
                   onOpenDebug: () => NoticeDebugPanel.show(context),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.xxs,
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: NoticeFilterChips(
-                    activeFilter: activeFilter,
-                    onSelected: (filter) {
-                      if (filter == activeFilter) return;
-                      ref
-                          .read(activeNoticeFilterProvider.notifier)
-                          .select(filter);
-                      ref
-                          .read(noticeControllerProvider.notifier)
-                          .clearRetainedUnreadItems();
-                    },
+              if (showBoardControls)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.xxs,
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: NoticeFilterChips(
+                      activeFilter: activeFilter,
+                      onSelected: (filter) {
+                        if (filter == activeFilter) return;
+                        ref
+                            .read(activeNoticeFilterProvider.notifier)
+                            .select(filter);
+                        ref
+                            .read(noticeControllerProvider.notifier)
+                            .clearRetainedUnreadItems();
+                      },
+                    ),
                   ),
                 ),
-              ),
               if (asyncNoticeState.value?.isRefreshing ?? false)
                 SliverToBoxAdapter(
                   child: LinearProgressIndicator(
@@ -224,6 +228,7 @@ class _NoticeScreenState extends ConsumerState<NoticeScreen> {
 class _HeaderBar extends StatelessWidget {
   const _HeaderBar({
     required this.unreadCount,
+    required this.showBoardControls,
     required this.canMarkAllRead,
     required this.themeMode,
     required this.onMarkAllRead,
@@ -233,6 +238,7 @@ class _HeaderBar extends StatelessWidget {
   });
 
   final int unreadCount;
+  final bool showBoardControls;
   final bool canMarkAllRead;
   final ThemeMode themeMode;
   final VoidCallback onMarkAllRead;
@@ -270,7 +276,7 @@ class _HeaderBar extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    if (unreadCount > 0)
+                    if (showBoardControls && unreadCount > 0)
                       Semantics(
                         label: LocaleKeys.unreadCountA11y.tr(
                           namedArgs: {'count': '$unreadCount'},
@@ -349,25 +355,26 @@ class _HeaderBar extends StatelessWidget {
                 ),
             ],
           ),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Semantics(
-              button: true,
-              label: LocaleKeys.a11yMarkAllRead.tr(),
-              child: TextButton(
-                onPressed: canMarkAllRead ? onMarkAllRead : null,
-                style: TextButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                    vertical: AppSpacing.xxs,
+          if (showBoardControls)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Semantics(
+                button: true,
+                label: LocaleKeys.a11yMarkAllRead.tr(),
+                child: TextButton(
+                  onPressed: canMarkAllRead ? onMarkAllRead : null,
+                  style: TextButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.xxs,
+                    ),
                   ),
+                  child: Text(LocaleKeys.markAllRead.tr()),
                 ),
-                child: Text(LocaleKeys.markAllRead.tr()),
               ),
             ),
-          ),
         ],
       ),
     );

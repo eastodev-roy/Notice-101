@@ -7,7 +7,7 @@ A single-screen Flutter notice board for the 10 Minute School Junior Product Eng
 - **Board** — All and Unread filters, unread count, a visible New badge, and inline expansion.
 - **Read actions** — Opening a notice and marking all notices as read update the board immediately. A failed save rolls back and offers a localized Retry action. Read flags survive app restarts.
 - **Screen states** — Loading skeleton, empty board, caught-up Unread view, load error with Retry, and pull-to-refresh.
-- **Preferences** — English and Bengali content and interface, plus Light, Dark, and System themes. Language and theme preferences are saved locally.
+- **Preferences** — English and Bengali content and interface, plus Light, Dark, and System themes. Notice 101 has a custom launcher icon. Language and theme preferences are saved locally.
 - **Bonuses** — Category filters, swipe to toggle read state with Undo, and an attachment chip that previews a fictional URL.
 
 ## Run locally
@@ -79,13 +79,23 @@ The controller keeps one notice collection and derives the unread count and filt
 
 - An opened Unread card stays visible until it is collapsed or the filter changes, including across refresh while it still exists.
 - One viewport lets the header and filters scroll with content at larger text sizes. The Bengali 360 × 640 layout was checked at 200% in a widget test.
-- Connectivity detection uses available network interfaces. The phone demo should disable both Wi-Fi and mobile data to exercise the offline path.
+- Connectivity detection uses available network interfaces. The offline check disabled Wi-Fi while mobile data was already off, then restored Wi-Fi before Retry.
 - Attachments are URL previews. A live backend, login, cross-device synchronization, and attachment downloads are outside this implementation.
 - With more time, add physical-device integration tests, screen-reader and contrast checks, and tests that inject storage-write failures.
 
 ## Screenshots and 30-second demo
 
-Phone screenshots in [screenshots/](screenshots/) and the 30-second recording in [demo/](demo/) are **pending**. Follow the [physical-phone capture guide](docs/SUBMISSION_GUIDE.md) for the exact states, filenames, and recording sequence.
+The evidence below was captured on one physical Android phone (realme RMX3750). [Watch the 30-second demo](demo/notice101-demo.mp4).
+
+| State | Phone screenshot |
+| --- | --- |
+| Notice board | [English Light](screenshots/01-notices-en-light.png) |
+| Inline expansion | [Expanded notice](screenshots/02-expanded-en-light.png) |
+| Failed save and rollback | [Retry snackbar](screenshots/03-save-failed-en-light.png) |
+| Loading and empty | [Skeleton](screenshots/04-loading-en-light.png) · [Empty board](screenshots/05-empty-en-light.png) |
+| Offline and recovery | [Offline error](screenshots/06-offline-en-light.png) · [Board after reconnecting and tapping Retry](screenshots/06b-retry-recovered-en-light.png) |
+| Empty Unread filter | [Caught up](screenshots/07-unread-caught-up-en-light.png) |
+| Language, theme, and text size | [English Dark](screenshots/08-notices-en-dark.png) · [Bengali Light](screenshots/09-notices-bn-light.png) · [Bengali Dark](screenshots/10-expanded-bn-dark.png) · [Bengali at 200%](screenshots/11-large-text-bn.png) |
 
 **AI disclosure** — The [AI usage log](docs/AI_PROMPTS.md) lists the recovered prompts individually and identifies gaps in the historical record.
 

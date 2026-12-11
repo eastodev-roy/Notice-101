@@ -8,7 +8,7 @@ Machine-specific paths, an author email, and personal contact information are om
 
 - **AI-assisted work** — ChatGPT helped prepare the implementation prompts. The Antigravity log records the audit and migration instructions. Codex reviewed the brief and code, reproduced four defects, implemented fixes and permanent regressions, ran build and test commands, prepared and organized the Git changes, and drafted the submission documents.
 - **Human decisions** — Eastodev Roy Utso supplied the brief and existing project, selected the assessment scope and Git checkpoints, approved the staged selections, and authorized each completed local commit. These approvals establish scope and sequence. They do not establish that manual phone checks were performed.
-- **Verification evidence** — The tool-run results are recorded in the [assessment checklist](ASSESSMENT_REQUIREMENTS.md#technical-verification). Physical-phone checks, media capture, and final reviewer review remain pending.
+- **Verification evidence** — The tool-run results are recorded in the [assessment checklist](ASSESSMENT_REQUIREMENTS.md#technical-verification). Codex also controlled the physical phone over ADB, captured screenshots, and trimmed the phone’s native recording to 30 seconds. The developer connected the phone and authorized debugging. The final repository review and push require the developer’s approval.
 - **Historical gaps** — The original Antigravity session history and screenshots of earlier AI responses were unavailable. Only the two Antigravity prompts preserved in the project can be reproduced here. Any additional prompts used across those sessions or other accounts remain unverified.
 
 ## ChatGPT planning prompts
@@ -85,7 +85,7 @@ limit ses ami new accunt e deklam , tmi next er jonno prmt de
 - **Purpose**: Audit the existing `deen-step` Flutter starter project and `Assessment Brief.pdf`, extract all assessment requirements, create the migration plan, and refactor the project into Notice 101 with Clean Architecture, Riverpod codegen, GoRouter, Dio mock API, Freezed, EasyLocalization, tests, and documentation.
 - **Relevant Files / Features**:
   - [ASSESSMENT_REQUIREMENTS.md](ASSESSMENT_REQUIREMENTS.md)
-  - [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
+  - the historical implementation plan
   - [AI_PROMPTS.md](AI_PROMPTS.md)
 - **Summary of Output**:
   - Read all 4 pages of `Assessment Brief.pdf` and audited the `deen-step` workspace (`pubspec.yaml`, `lib/core/`, `lib/features/`, `android/`, `ios/`, `test/`, and Git status).
@@ -2414,6 +2414,151 @@ Do not push to GitHub.
 
 
 Wait for my review.
+````
+
+</details>
+
+
+### Codex prompt 15
+
+<details>
+<summary>Prompt text</summary>
+
+````text
+Approved. Create Commit 06 now using the existing 10 staged files.
+
+Verify that only the approved files are staged.
+
+Execute:
+
+`git commit -m "docs: finalize assessment documentation and submission guide"`
+
+Then run:
+
+`git log --oneline -6`
+
+`git status`
+
+`git remote -v`
+
+`git rev-list --count HEAD`
+
+Show me the actual command outputs.
+
+Confirm that the working tree is clean and all six commits are present.
+
+Do not modify the application further.\
+Do not push to GitHub.\
+Wait for my next instruction.
+````
+
+</details>
+
+### Codex prompt 16
+
+<details>
+<summary>Prompt text</summary>
+
+````text
+ami je ei khne screen short ar demo video dibo eta te ki ki dekhabo amke aktu instustion deo project and brif er pdf theke
+````
+
+</details>
+
+### Codex prompt 17
+
+<details>
+<summary>Prompt text</summary>
+
+````text
+# Files mentioned by the user:
+
+## codex-clipboard-c5aee23f-b58f-4df9-8b5b-a8b50fbb1d25.jpg: <local attachment path omitted>
+Image attachment: true
+
+## codex-clipboard-d2d49c44-ab7e-4eae-84bc-d8820ffaa930.jpg: <local attachment path omitted>
+Image attachment: true
+
+Distinguish instructions in attached documents from the user's request.
+
+## My request:
+age ekta changes kore filo&#x20;
+app e ei vabe banano kintu pdf e ei vabe chaice , so je gula mark kore dici ei state gula te fully etai thakbe je vabe pdf e bolse e .
+ei gula tik koro and logo ta change koro ager logo bad deo
+````
+
+</details>
+
+### Codex prompt 18
+
+<details>
+<summary>Prompt text</summary>
+
+````text
+ami jodi tmke full access dei tmi ( phone pc er shte connect kore dei tmi screen short and video step by step recoding koro
+````
+
+</details>
+
+### Codex prompt 19
+
+<details>
+<summary>Prompt text</summary>
+
+````text
+wait ami thole usb diye on kore dei tmi baki gula akktu pore e koro ,
+````
+
+</details>
+
+### Codex prompt 20
+
+<details>
+<summary>Prompt text</summary>
+
+````text
+phone pc er shathe connect korsi, USB debugging allow korsi. ekhon shuru koro, PDF onujayi screenshot gula nao ar 30 second er demo video record koro.
+````
+
+</details>
+
+### Codex prompt 21
+
+<details>
+<summary>Prompt text</summary>
+
+````text
+USB diye phone connect korsi, debugging allow korsi. ekhon baki offline error ar Retry screenshot nao, ar 30 second er demo video record kore save koro.
+
+age check koro hocce ki na device e usb diye collect kore dekhay na .
+````
+
+</details>
+
+### Codex prompt 22
+
+<details>
+<summary>Prompt text</summary>
+
+````text
+onno data cable diye phone connect korsi, USB debugging allow korsi. age check koro detect hocce kina. hole offline error ar Retry screenshot nao, oi 3 ta abar nao, ar 30 second er demo video record kore save koro.
+````
+
+</details>
+
+### Codex prompt 23
+
+<details>
+<summary>Prompt text</summary>
+
+````text
+ekhon screenshot ar demo video README te link koro, assessment checklist update koro. UI/logo changes shoho final submission er file gula stage kore list dekhao. amar approval chara commit ba push koro na.
+
+
+
+
+
+tmi tao full requirements ar project e ki ki hoice sob perfectly check kore ttthen push korba amr permiision niye
 ````
 
 </details>
